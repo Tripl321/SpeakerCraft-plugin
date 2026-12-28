@@ -1,7 +1,7 @@
 {
   "schema_version": 1,
   "contract": "CONTRACT.md",
-  "description": "Golden-vektorer för den gemensamma akustikkärnan, version 1. Toleranserna är absoluta.",
+  "description": "Golden-vektorer för den gemensamma akustikkärnan, version 1 och horn V2. Toleranserna är absoluta.",
   "vectors": [
     {
       "id": "openisd_port_length_one",
@@ -165,6 +165,41 @@
       },
       "expected": 3831015.1614200734,
       "abs_tol": 0.000001
+    },
+    {
+      "id": "horn_flare_100hz",
+      "function": "horn_flare_constant_per_m",
+      "args": {"fc_hz": 100.0},
+      "expected": 3.6563734751571713,
+      "abs_tol": 0.000000000001
+    },
+    {
+      "id": "horn_mouth_area_100hz_full_space",
+      "function": "horn_mouth_area_m2",
+      "args": {"fc_hz": 100.0},
+      "expected": 0.9399586840215401,
+      "abs_tol": 0.000000000001
+    },
+    {
+      "id": "horn_length_100hz_sd_220cm2",
+      "function": "horn_length_m",
+      "args": {"fc_hz": 100.0, "throat_area_m2": 0.022},
+      "expected": 1.0269173795518218,
+      "abs_tol": 0.000000001
+    },
+    {
+      "id": "horn_length_50hz_sd_220cm2",
+      "function": "horn_length_m",
+      "args": {"fc_hz": 50.0, "throat_area_m2": 0.022},
+      "expected": 2.8121240151322833,
+      "abs_tol": 0.000000001
+    },
+    {
+      "id": "horn_cutoff_inverse_100hz",
+      "function": "horn_cutoff_hz",
+      "args": {"flare_constant_per_m": 3.6563734751571713},
+      "expected": 100.0,
+      "abs_tol": 0.000000001
     }
   ]
 }

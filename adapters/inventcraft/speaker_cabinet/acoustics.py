@@ -17,6 +17,10 @@ from .acoustic_core import (
     DRIVER_DEPTH_RATIO,
     END_CORRECTION,
     driver_displacement_mm3,
+    horn_cutoff_hz,
+    horn_flare_constant_per_m,
+    horn_length_m,
+    horn_mouth_area_m2,
     max_port_diameter_for_depth,
     port_area_m2,
     port_area_ratio,
@@ -31,6 +35,8 @@ EDGE_MM = 8.0
 GAP_MM = 15.0
 BACK_CLEARANCE_MM = 10.0
 PORT_WALL_MM = 3.0
+HORN_MOUTH_AREA_WARNING_M2 = 1.0
+HORN_LENGTH_WARNING_M = 1.0
 
 
 @dataclass(frozen=True)
@@ -91,6 +97,66 @@ class DesignResult:
         return text
 
 
+@dataclass(frozen=True)
+class HornInput:
+    """Inputs for the planner-only rear-loaded exponential horn baseline."""
+
+    fs_hz: float = 45.0
+    sd_cm2: float = 220.0
+    target_fc_hz: float = 0.0  # zero selects Fs, like the automatic-port policy
+
+    @classmethod
+    def from_values(cls, values: Mapping[str, float]) -> "HornInput":
+        defaults = cls()
+        target = values.get(
+            "target_fc_hz", values.get("fc_hz", defaults.target_fc_hz)
+        )
+        return cls(
+            fs_hz=float(values.get("fs_hz", defaults.fs_hz)),
+            sd_cm2=float(values.get("sd_cm2", defaults.sd_cm2)),
+            target_fc_hz=float(target),
+        )
+
+    @property
+    def fc_hz(self) -> float:
+        return self.fs_hz if self.target_fc_hz == 0 else self.target_fc_hz
+
+
+@dataclass
+class HornResult:
+    fc_hz: float
+    fs_hz: float
+    sd_cm2: float
+    throat_area_m2: float
+    flare_constant_per_m: float
+    mouth_area_m2: float
+    length_m: float
+    warnings: list[str]
+
+    @property
+    def target_fc_hz(self) -> float:
+        return self.fc_hz
+
+    @property
+    def length_mm(self) -> float:
+        return self.length_m * 1000.0
+
+    def summary(self) -> str:
+        text = (
+            "Bakladdat exponentialhorn – geometriskt akustikestimat "
+            "(inte validerad simulering): "
+            f"mål-Fc {self.fc_hz:.1f} Hz (Fs {self.fs_hz:.1f} Hz), "
+            f"halsarea Sd {self.sd_cm2:.1f} cm²; "
+            f"flare {self.flare_constant_per_m:.3f} 1/m, "
+            f"mynningarea {self.mouth_area_m2:.3f} m², "
+            f"hornlängd {self.length_mm:.1f} mm. "
+            "Ingen CAD, kabinettplatsbedömning eller SPL-/F3-respons."
+        )
+        if self.warnings:
+            text += "\n" + "\n".join(self.warnings)
+        return text
+
+
 def _positive(values: Mapping[str, float], names: tuple[str, ...]) -> None:
     for name in names:
         value = values[name]
@@ -103,6 +169,48 @@ def _nonnegative(values: Mapping[str, float], names: tuple[str, ...]) -> None:
         value = values[name]
         if not isfinite(value) or value < 0:
             raise ValueError(f"{name} måste vara ett ändligt tal större än eller lika med 0.")
+
+
+def horn_design(values: Mapping[str, float]) -> HornResult:
+    """Calculate horn geometry only; never build CAD or assess cabinet fit."""
+    item = HornInput.from_values(values)
+    _positive({"fs_hz": item.fs_hz, "sd_cm2": item.sd_cm2}, ("fs_hz", "sd_cm2"))
+    if not isfinite(item.target_fc_hz) or item.target_fc_hz < 0:
+        raise ValueError("target_fc_hz måste vara 0 (använd Fs) eller ett positivt tal.")
+
+    fc_hz = item.fc_hz
+    throat_area_m2 = item.sd_cm2 / 10000.0
+    flare = horn_flare_constant_per_m(fc_hz)
+    mouth_area = horn_mouth_area_m2(fc_hz)
+    length_m = horn_length_m(fc_hz, throat_area_m2)
+    if not all(isfinite(value) for value in (flare, mouth_area, length_m)):
+        raise ValueError("Horngeometrin kunde inte beräknas med dessa värden.")
+    if length_m <= 0:
+        raise ValueError(
+            "Mynningarean måste vara större än halsarean (Sd) för ett expanderande horn. "
+            "Välj lägre Fc eller mindre Sd."
+        )
+
+    warnings: list[str] = []
+    if mouth_area > HORN_MOUTH_AREA_WARNING_M2:
+        warnings.append(
+            f"Storleksvarning: mynningarean {mouth_area:.2f} m² är mycket stor "
+            "för full space."
+        )
+    if length_m > HORN_LENGTH_WARNING_M:
+        warnings.append(
+            f"Storleksvarning: hornlängden {length_m * 1000.0:.0f} mm är mycket lång."
+        )
+    return HornResult(
+        fc_hz=fc_hz,
+        fs_hz=item.fs_hz,
+        sd_cm2=item.sd_cm2,
+        throat_area_m2=throat_area_m2,
+        flare_constant_per_m=flare,
+        mouth_area_m2=mouth_area,
+        length_m=length_m,
+        warnings=warnings,
+    )
 
 
 def _automatic_port_diameter(

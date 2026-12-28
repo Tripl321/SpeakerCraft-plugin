@@ -5,7 +5,8 @@ InventCraft och SolidCraft.
 
 > **Status:** källkod för båda adaptrarna finns i repot. De gemensamma
 > akustikkärnorna har separata Python- och Rust-implementationer och kör samma
-> golden-vektorer. Akustikresultaten är estimat, inte fysiskt validerade
+> golden-vektorer. Version 1 omfattar basreflex och version 2 lägger till en
+> hornplanerare utan CAD. Akustikresultaten är estimat, inte fysiskt validerade
 > simuleringar.
 
 ## Struktur
@@ -30,6 +31,13 @@ Version 1 omfattar den gemensamma akustikkärnan för basreflexlådor. Adaptrarn
 behåller sina egna byggverktyg, CAD-integration, validering och publicering.
 Inget FFI, WASM-bridge eller nytt runtime införs.
 
+Version 2 lägger till ett bakladdat exponentialhorn i båda adaptrarna som en
+planner-only baseline. Mål-Fc är primärt mål (0 väljer Fs), Sd blir halsarea och
+mynningarean använder full-space-baseline. InventCrafts `horn`-kommando och
+SolidCrafts read-only entry `horn` returnerar geometriska mått och
+storleksvarningar utan CAD eller kabinettplatsbedömning. Full SPL-/F3-respons
+och fysisk validering ingår inte.
+
 ## Tester
 
 ```sh
@@ -48,4 +56,6 @@ SolidCrafts bygge krävs dessutom Rusts WASM-target och `wasm-tools`; se
 
 MIT – se [LICENSE](LICENSE). Portformlerna är baserade på OpenISD (MIT License,
 Copyright (c) 2026 OpenISD contributors):
-<https://github.com/Johnlon/openisd>.
+<https://github.com/Johnlon/openisd>. Hornformlerna refererar Martin J. Kings
+*Horn Physics* och *Back Horn*; källorna och avgränsningarna finns i
+`acoustic-core/CONTRACT.md`.

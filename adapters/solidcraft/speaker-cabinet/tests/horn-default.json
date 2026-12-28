@@ -1,0 +1,26 @@
+{
+  "entry": "horn",
+  "params": {},
+  "expect": {
+    "tolerance": 0.001,
+    "reply": {
+      "result": {
+        "type": "horn",
+        "model": "rear_loaded_exponential",
+        "fc_hz": 45.0,
+        "fs_hz": 45.0,
+        "sd_cm2": 220.0,
+        "throat_area_m2": 0.022,
+        "flare_constant_per_m": 1.645368,
+        "mouth_area_m2": 4.641771,
+        "length_m": 3.252651,
+        "length_mm": 3252.65,
+        "warnings": [
+          "Storleksvarning: mynningarean 4,64 m² är mycket stor för full space.",
+          "Storleksvarning: hornlängden 3253 mm är mycket lång."
+        ]
+      }
+    },
+    "model": {"body_count": 0, "total": {"volume_mm3": 0}}
+  }
+}

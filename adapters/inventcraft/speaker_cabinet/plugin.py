@@ -1,7 +1,7 @@
 """InventCraft adapter for the speaker-cabinet pilot."""
 from __future__ import annotations
 
-from .acoustics import design
+from .acoustics import design, horn_design
 from .geometry import cabinet_steps
 
 
@@ -32,6 +32,29 @@ def fields():
         Field("port_diameter_mm", "Portdiameter", NUMBER, 0, "0 = automatisk; annars innerdiameter", low=0, high=1000),
         Field("max_port_velocity_m_s", "Hastighetsgräns", NUMBER, 17, "Varning över denna estimerade hastighet", unit="m/s", low=1, high=100),
     ]
+
+
+def horn_fields():
+    # Import only the stable public API when InventCraft loads the plugin.
+    from inventcraft.plugin_api import NUMBER, Field
+
+    return [
+        Field("fs_hz", "Fs", NUMBER, 45, "Elementets resonansfrekvens", unit="Hz", low=5, high=500),
+        Field("sd_cm2", "Sd", NUMBER, 220, "Membranarea; hornhalsan sätts till Sd", unit="cm²", low=5, high=2200),
+        Field("target_fc_hz", "Mål-Fc", NUMBER, 0, "0 = använd Fs; målcutoff för exponentialhornet", unit="Hz", low=0, high=500),
+    ]
+
+
+def calculate_horn(ctx):
+    values = ctx.ask("Bakladdat exponentialhorn – geometriskt estimat", horn_fields())
+    if values is None:
+        return
+    try:
+        result = horn_design(values)
+    except ValueError as exc:
+        ctx.say(str(exc))
+        return
+    ctx.say(result.summary())
 
 
 def calculate(ctx):
@@ -67,6 +90,18 @@ def setup(api):
         title="Beräkna akustik",
         run=calculate,
         description="Visar mål-Fb, F3, portlängd och lufthastighetsvarning som estimat.",
+        icon="settings",
+        tab="Woodwork",
+        panel="Akustik",
+    ))
+    api.add_command(Command(
+        id="horn",
+        title="Beräkna horn (ingen CAD)",
+        run=calculate_horn,
+        description=(
+            "Planerar ett bakladdat exponentialhorn med Fc, Sd och full-space-baseline. "
+            "Ingen CAD, kabinettplatsbedömning eller SPL-/F3-respons."
+        ),
         icon="settings",
         tab="Woodwork",
         panel="Akustik",

@@ -1,12 +1,13 @@
-# Gemensamt akustikkontrakt, version 1
+# Gemensamt akustikkontrakt, version 1 + horn V2
 
 Detta är ett kontrakt för de rena akustikfunktionerna, inte en gemensam
 körbar implementation. InventCraft och SolidCraft använder separata native
-implementationer: Python respektive Rust. Version 1 inför inte FFI,
+implementationer: Python respektive Rust. V1 och horn-V2 inför inte FFI,
 WASM-bridge eller ett nytt runtime.
 
-Akustikresultaten är estimat, inte fysiskt validerade simuleringar. Horn och
-strukturell vibration ingår inte i denna version.
+Akustikresultaten är estimat, inte fysiskt validerade simuleringar. Version 1
+omfattar basreflex; horn utökas separat i avsnittet om version 2 nedan.
+Strukturell vibration ingår inte.
 
 ## Ägarskap
 
@@ -119,8 +120,68 @@ varningar hör till adaptern.
 `vectors.json` är den maskinläsbara källan för gemensamma referensvärden.
 Varje vektor anger funktion, namngivna argument, förväntat värde och absolut
 tolerans. Vektorerna täcker OpenISD-portlängd, B4-alignment, F3-exempel,
-djupinversion, elementvolym och portarea.
+djupinversion, elementvolym, portarea samt horn-V2:s flare, mynningarea,
+hornlängd och inversen cutoff/flare.
 
 Portformlerna är porterade från OpenISD (MIT License, Copyright (c) 2026
 OpenISD contributors): <https://github.com/Johnlon/openisd>,
 `packages/design/engine/vent/VentEngine.ts` och `air.ts`.
+
+## Horn, version 2 (planner-only)
+
+Version 2 lägger till ett bakladdat exponentialhorn som ersätter basreflexporten
+i hornläget. Det är en geometrisk baseline för ett rektangulärt kabinett med ett
+element, inte en full horn- eller högtalar simulering. Ingen CAD-geometri,
+platsbedömning, kopplingskammare, dämpning, SPL-/impedansrespons eller F3 beräknas
+i detta steg.
+
+### Funktioner i version 2
+
+```text
+horn_flare_constant_per_m(fc_hz)
+horn_mouth_area_m2(fc_hz)
+horn_length_m(fc_hz, throat_area_m2)
+horn_cutoff_hz(flare_constant_per_m)
+```
+
+`fc_hz` är målcutoff Fc i hertz. Halsarean `throat_area_m2` sätts av plannern till
+elementets effektiva membranarea Sd; kärnan tar arean i m². Flare konstanten returneras
+i 1/m, areor i m² och längden i meter. `horn_cutoff_hz` är inversen av flare formeln.
+
+### Konsistent exponentialgeometri och full-space baseline
+
+Med ljudhastigheten `c_air` från referenskonstanterna definieras
+
+```text
+m        = 4 * pi * Fc / c_air                         [1/m]
+S_mouth  = (c_air / (2 * Fc))^2 / pi                   [m²]
+L        = ln(S_mouth / S_throat) / m                  [m]
+Fc       = c_air * m / (4 * pi)                        [Hz]
+```
+
+Mynningarean använder full-space baseline utan golv- eller hörnreduktion. Det är
+inte en användarvalbar radiationslastning i version 2. Samma Fc används för flare
+och mynningarea så att geometrin är konsistent enligt källan. Halsarea = Sd är
+plannerns baseline; ingen separat halsareaparameter införs.
+
+Modellen är baserad på Martin J. Kings *Horn Physics*, avsnitt 5.1–5.3, och
+*Back Horn*, avsnitt 7: <http://www.quarter-wave.com/Horns/Horn_Physics.pdf> och
+<http://www.quarter-wave.com/Horns/Back_Horn.pdf>. Källan anger Copyright © 2008
+Martin J. King. Formlerna refereras; ingen källkod kopieras.
+
+### Giltiga indata, varningar och gränser
+
+Hornfunktionerna kräver ändliga, positiva `fc_hz`, `throat_area_m2` och
+`flare_constant_per_m`. Kärnorna returnerar `NaN` för ogiltiga hornindata i både
+Python och Rust. Om `S_mouth <= S_throat` är den beräknade längden noll eller
+negativ; plannern ska då avvisa geometrin som ogiltig för ett expanderande horn.
+Storleksvarningar får inte tolkas som att hornet får plats i kabinettet. Adapter-
+specifika feltexter och validering hålls utanför kärnan, liksom i version 1.
+
+Resultat ska uttryckligen märkas som geometriska akustikestimat. Full SPL/F3-
+respons, fysisk validering och CAD/platsbedömning är uttryckliga icke-mål för V2.
+
+InventCraft exponerar detta som kommandot `horn`. SolidCraft exponerar en egen
+entry `horn` med `effect: "read"` och `dialog_hook: true`; den anropar inga
+hostkommandon och ändrar ingen modell. Båda adaptrarna behåller sina V1-entrier
+och CAD-beteenden oförändrade.

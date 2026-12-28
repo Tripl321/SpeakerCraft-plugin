@@ -55,7 +55,7 @@ class PluginAdapterTests(unittest.TestCase):
         }):
             plugin.setup(api)
         self.assertEqual([item.id for item in api.builders], ["cabinet"])
-        self.assertEqual([item.id for item in api.commands], ["acoustic"])
+        self.assertEqual([item.id for item in api.commands], ["acoustic", "horn"])
         self.assertGreater(len(api.builders[0].fields), 10)
         keys = {field.key for field in api.builders[0].fields}
         self.assertTrue({
@@ -91,6 +91,60 @@ class PluginAdapterTests(unittest.TestCase):
         self.assertEqual(len(context.messages), 1)
         self.assertIn("Estimat", context.messages[0])
         self.assertIn("Port", context.messages[0])
+
+    def test_calculate_horn_reports_estimate_without_cad(self):
+        api_module = types.ModuleType("inventcraft.plugin_api")
+        api_module.NUMBER = "number"
+        api_module.Field = FakeField
+        package = types.ModuleType("inventcraft")
+        package.__path__ = []
+
+        class Context:
+            def __init__(self):
+                self.messages = []
+
+            def ask(self, title, fields):
+                return {field.key: field.default for field in fields}
+
+            def say(self, message):
+                self.messages.append(message)
+
+        context = Context()
+        with patch.dict(sys.modules, {
+            "inventcraft": package,
+            "inventcraft.plugin_api": api_module,
+        }):
+            plugin.calculate_horn(context)
+        self.assertEqual(len(context.messages), 1)
+        self.assertIn("mål-Fc 45.0 Hz", context.messages[0])
+        self.assertIn("Ingen CAD", context.messages[0])
+        self.assertIn("Storleksvarning", context.messages[0])
+
+    def test_calculate_horn_reports_invalid_geometry(self):
+        api_module = types.ModuleType("inventcraft.plugin_api")
+        api_module.NUMBER = "number"
+        api_module.Field = FakeField
+        package = types.ModuleType("inventcraft")
+        package.__path__ = []
+
+        class Context:
+            def __init__(self):
+                self.messages = []
+
+            def ask(self, title, fields):
+                return {"fs_hz": 100, "sd_cm2": 10000, "target_fc_hz": 100}
+
+            def say(self, message):
+                self.messages.append(message)
+
+        context = Context()
+        with patch.dict(sys.modules, {
+            "inventcraft": package,
+            "inventcraft.plugin_api": api_module,
+        }):
+            plugin.calculate_horn(context)
+        self.assertEqual(len(context.messages), 1)
+        self.assertIn("expanderande horn", context.messages[0])
 
 
 if __name__ == "__main__":

@@ -2,7 +2,7 @@
   "id": "speaker-cabinet",
   "name": "Högtalarlåda",
   "version": "0.1.0",
-  "description": "Designar en högtalarlåda utifrån elementdata och önskad lådstorlek: sluten låda eller basreflex med beräknad avstämning, portlängd och hål i baffeln.",
+  "description": "Designar sluten låda eller basreflex och planerar separat ett bakladdat exponentialhorn utan CAD, kabinettplatsbedömning eller SPL-/F3-respons.",
   "min_host_version": "0.73.0",
   "capabilities": ["commands@0.2", "dialog@0.1"],
   "runtime": {
@@ -173,6 +173,46 @@
           }
         },
         "slots": [{"kind": "ribbon", "name": "Model", "label": "Bygg högtalarlåda"}]
+      },
+      {
+        "name": "horn",
+        "effect": "read",
+        "dialog_hook": true,
+        "input_schema": {
+          "type": "object",
+          "x-solidcraft-field-order": "declared",
+          "x-solidcraft-submit-label": "Beräkna horn",
+          "properties": {
+            "fs_hz": {
+              "type": "number",
+              "title": "Resonansfrekvens (Fs)",
+              "description": "Används som målcutoff när Mål-Fc är 0.",
+              "default": 45,
+              "minimum": 5,
+              "maximum": 500,
+              "unit": "Hz",
+              "x-solidcraft-section": "Horn"
+            },
+            "sd_cm2": {
+              "type": "number",
+              "title": "Membranarea (Sd)",
+              "description": "Hornhalsan sätts till elementets membranarea. Ett element och inga kabinettmått används.",
+              "default": 220,
+              "minimum": 5,
+              "maximum": 2200,
+              "unit": "cm²"
+            },
+            "target_fc_hz": {
+              "type": "number",
+              "title": "Mål-Fc",
+              "description": "0 = använd Fs. Primärt mål för det bakladdade exponentialhornet; ingen SPL-/F3-respons beräknas.",
+              "default": 0,
+              "minimum": 0,
+              "maximum": 500,
+              "unit": "Hz"
+            }
+          }
+        }
       }
     ],
     "limits": {"fuel": 1000000000, "memory_mib": 64, "deadline_ms": 5000}

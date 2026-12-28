@@ -5,6 +5,9 @@ mod sim;
 
 use std::f64::consts::PI;
 
+use crate::acoustic_core::{
+    horn_flare_constant_per_m, horn_length_m, horn_mouth_area_m2,
+};
 use craft::plugin::commands;
 use craft::plugin::types::{FieldFailure, PluginError};
 use exports::craft::plugin::dialog_provider::Guest as DialogGuest;
@@ -30,6 +33,8 @@ const MIN_PORT_AREA_RATIO: f64 = 0.08;
 const MDF_THICKNESS_MM: f64 = 18.0;
 const PLYWOOD_THICKNESS_MM: f64 = 15.0;
 const BODY_NAME: &str = "Högtalarlåda";
+const HORN_MOUTH_AREA_WARNING_M2: f64 = 1.0;
+const HORN_LENGTH_WARNING_M: f64 = 1.0;
 
 #[derive(Clone, Copy, PartialEq, Eq)]
 enum BoxType {
@@ -126,8 +131,27 @@ struct Plan {
     port_holes: Vec<Hole>,
 }
 
+/// Planner-only baseline for one rear-loaded exponential horn. No cabinet input
+/// is accepted, so this planner cannot make a cabinet-fit assessment.
+struct HornPlan {
+    fs_hz: f64,
+    sd_cm2: f64,
+    fc_hz: f64,
+    throat_area_m2: f64,
+    flare_constant_per_m: f64,
+    mouth_area_m2: f64,
+    length_m: f64,
+    warnings: Vec<String>,
+}
+
 impl EntryGuest for Plugin {
     fn execute(entry: String, params: String) -> Result<String, PluginError> {
+        if entry == "horn" {
+            let p: Value = serde_json::from_str(&params).map_err(|e| invalid("params", e))?;
+            let plan = horn_plan(&p).map_err(|e| invalid(e.field, e.reason))?;
+            // A read-only entry deliberately has no commands::run calls.
+            return Ok(plan.reply().to_string());
+        }
         if entry != "cabinet" {
             return Err(invalid("entry", format!("okänd entry `{entry}`")));
         }
@@ -180,6 +204,18 @@ impl EntryGuest for Plugin {
 
 impl DialogGuest for Plugin {
     fn update_fields(entry: String, values: String) -> Result<String, PluginError> {
+        if entry == "horn" {
+            let v: Value = serde_json::from_str(&values).map_err(|e| invalid("values", e))?;
+            let patch = match horn_plan(&v) {
+                Ok(plan) => plan.hook_reply(),
+                Err(e) => {
+                    let mut m = Map::new();
+                    m.insert(e.field.to_string(), json!({"hint": e.reason}));
+                    Value::Object(m)
+                }
+            };
+            return Ok(patch.to_string());
+        }
         if entry != "cabinet" {
             return Err(invalid("entry", format!("okänd entry `{entry}`")));
         }
@@ -205,6 +241,106 @@ fn invalid(field: &str, reason: impl ToString) -> PluginError {
 
 fn f64_field(v: &Value, key: &str, default: f64) -> f64 {
     v.get(key).and_then(Value::as_f64).unwrap_or(default)
+}
+
+fn horn_plan(v: &Value) -> Result<HornPlan, FieldError> {
+    let fs_hz = f64_field(v, "fs_hz", 45.0);
+    let sd_cm2 = f64_field(v, "sd_cm2", 220.0);
+    let target_fc_hz = f64_field(v, "target_fc_hz", 0.0);
+    if !fs_hz.is_finite() || fs_hz <= 0.0 {
+        return Err(FieldError::new("fs_hz", "fs_hz måste vara ett ändligt tal större än 0."));
+    }
+    if !sd_cm2.is_finite() || sd_cm2 <= 0.0 {
+        return Err(FieldError::new("sd_cm2", "sd_cm2 måste vara ett ändligt tal större än 0."));
+    }
+    if !target_fc_hz.is_finite() || target_fc_hz < 0.0 {
+        return Err(FieldError::new(
+            "target_fc_hz",
+            "target_fc_hz måste vara 0 (använd Fs) eller ett positivt tal.",
+        ));
+    }
+
+    let fc_hz = if target_fc_hz == 0.0 { fs_hz } else { target_fc_hz };
+    let throat_area_m2 = sd_cm2 / 10_000.0;
+    let flare_constant_per_m = horn_flare_constant_per_m(fc_hz);
+    let mouth_area_m2 = horn_mouth_area_m2(fc_hz);
+    let length_m = horn_length_m(fc_hz, throat_area_m2);
+    if !flare_constant_per_m.is_finite() || !mouth_area_m2.is_finite() || !length_m.is_finite() {
+        return Err(FieldError::new(
+            "geometry",
+            "Horngeometrin kunde inte beräknas med dessa värden.",
+        ));
+    }
+    if length_m <= 0.0 {
+        return Err(FieldError::new(
+            "sd_cm2",
+            "Mynningarean måste vara större än halsarean (Sd) för ett expanderande horn. Välj lägre Fc eller mindre Sd.",
+        ));
+    }
+
+    let mut warnings = Vec::new();
+    if mouth_area_m2 > HORN_MOUTH_AREA_WARNING_M2 {
+        warnings.push(format!(
+            "Storleksvarning: mynningarean {} m² är mycket stor för full space.",
+            sv(mouth_area_m2, 2)
+        ));
+    }
+    if length_m > HORN_LENGTH_WARNING_M {
+        warnings.push(format!(
+            "Storleksvarning: hornlängden {} mm är mycket lång.",
+            sv(length_m * 1000.0, 0)
+        ));
+    }
+    Ok(HornPlan {
+        fs_hz,
+        sd_cm2,
+        fc_hz,
+        throat_area_m2,
+        flare_constant_per_m,
+        mouth_area_m2,
+        length_m,
+        warnings,
+    })
+}
+
+impl HornPlan {
+    fn summary(&self) -> String {
+        let mut text = format!(
+            "Bakladdat exponentialhorn – geometriskt akustikestimat (inte validerad simulering): mål-Fc {} Hz (Fs {} Hz), halsarea Sd {} cm²; flare {} 1/m, mynningarea {} m², hornlängd {} mm. Ingen CAD, kabinettplatsbedömning eller SPL-/F3-respons.",
+            sv(self.fc_hz, 1),
+            sv(self.fs_hz, 1),
+            sv(self.sd_cm2, 1),
+            sv(self.flare_constant_per_m, 3),
+            sv(self.mouth_area_m2, 3),
+            sv(self.length_m * 1000.0, 1)
+        );
+        for warning in &self.warnings {
+            text.push('\n');
+            text.push_str(warning);
+        }
+        text
+    }
+
+    fn reply(&self) -> Value {
+        json!({
+            "type": "horn",
+            "model": "rear_loaded_exponential",
+            "fc_hz": r(self.fc_hz, 2),
+            "fs_hz": r(self.fs_hz, 2),
+            "sd_cm2": r(self.sd_cm2, 2),
+            "throat_area_m2": r(self.throat_area_m2, 6),
+            "flare_constant_per_m": r(self.flare_constant_per_m, 6),
+            "mouth_area_m2": r(self.mouth_area_m2, 6),
+            "length_m": r(self.length_m, 6),
+            "length_mm": r(self.length_m * 1000.0, 2),
+            "warnings": self.warnings,
+            "summary": self.summary(),
+        })
+    }
+
+    fn hook_reply(&self) -> Value {
+        json!({"target_fc_hz": {"hint": self.summary()}})
+    }
 }
 
 fn int_field(v: &Value, key: &str, default: i64) -> i64 {
@@ -869,5 +1005,54 @@ mod tests {
         assert_eq!(reply["holes"]["ports"][0], json!([120.0, 110.0]));
         assert_eq!(reply["vented"]["port"]["diameter_mm"], 52.0);
         assert_eq!(reply["volume"]["net_l"], 19.686);
+    }
+
+    #[test]
+    fn horn_plan_defaults_fc_to_fs_and_warns_about_size() {
+        let p = horn_plan(&json!({})).unwrap();
+        assert_eq!(p.fc_hz, 45.0);
+        assert_eq!(p.fs_hz, 45.0);
+        assert_eq!(p.throat_area_m2, 0.022);
+        assert!((p.flare_constant_per_m - 1.645368063820727).abs() < 1e-12);
+        assert!((p.mouth_area_m2 - 4.641771279118718).abs() < 1e-12);
+        assert!((p.length_m - 3.252651475305313).abs() < 1e-12);
+        assert_eq!(p.warnings.len(), 2);
+        let reply = p.reply();
+        assert_eq!(reply["type"], "horn");
+        assert_eq!(reply["model"], "rear_loaded_exponential");
+        assert_eq!(reply["mouth_area_m2"], 4.641771);
+        assert_eq!(reply["length_mm"], 3252.65);
+        assert!(reply["summary"].as_str().unwrap().contains("Ingen CAD"));
+        assert!(reply["summary"].as_str().unwrap().contains("SPL-/F3-respons"));
+        assert!(p.hook_reply()["target_fc_hz"]["hint"]
+            .as_str()
+            .unwrap()
+            .contains("Storleksvarning"));
+    }
+
+    #[test]
+    fn horn_plan_accepts_explicit_fc() {
+        let p = horn_plan(&json!({"fs_hz": 45, "sd_cm2": 220, "target_fc_hz": 100})).unwrap();
+        assert_eq!(p.fc_hz, 100.0);
+        assert!((p.flare_constant_per_m - 3.6563734751571713).abs() < 1e-12);
+        assert!((p.mouth_area_m2 - 0.9399586840215401).abs() < 1e-12);
+        assert!((p.length_m - 1.0269173795518218).abs() < 1e-12);
+        assert_eq!(p.warnings.len(), 1);
+        assert!(p.warnings[0].contains("hornlängden"));
+    }
+
+    #[test]
+    fn horn_plan_rejects_invalid_and_non_expanding_geometry() {
+        for (values, field) in [
+            (json!({"fs_hz": 0}), "fs_hz"),
+            (json!({"sd_cm2": 0}), "sd_cm2"),
+            (json!({"target_fc_hz": -1}), "target_fc_hz"),
+            (json!({"fs_hz": 100, "sd_cm2": 10000, "target_fc_hz": 100}), "sd_cm2"),
+        ] {
+            let e = horn_plan(&values).err().unwrap();
+            assert_eq!(e.field, field, "{}", e.reason);
+        }
+        let e = horn_plan(&json!({"fs_hz": 100, "sd_cm2": 10000, "target_fc_hz": 100})).err().unwrap();
+        assert!(e.reason.contains("expanderande horn"), "{}", e.reason);
     }
 }

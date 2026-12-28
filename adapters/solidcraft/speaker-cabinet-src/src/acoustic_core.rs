@@ -107,6 +107,43 @@ pub fn port_area_ratio(port_diameter_m: f64, count: u32, sd_eff_m2: f64) -> f64 
     count as f64 * port_area_m2(port_diameter_m) / sd_eff_m2
 }
 
+/// Exponentialhornets flarekonstant för målcutoff Fc, 1/m.
+pub fn horn_flare_constant_per_m(fc_hz: f64) -> f64 {
+    if !fc_hz.is_finite() || fc_hz <= 0.0 {
+        return f64::NAN;
+    }
+    4.0 * PI * fc_hz / C_AIR
+}
+
+/// Minsta mynningarea för full space vid målcutoff Fc, m².
+pub fn horn_mouth_area_m2(fc_hz: f64) -> f64 {
+    if !fc_hz.is_finite() || fc_hz <= 0.0 {
+        return f64::NAN;
+    }
+    (C_AIR / (2.0 * fc_hz)).powi(2) / PI
+}
+
+/// Längd för ett konsistent exponentialhorn. Noll eller negativ längd betyder
+/// att mynningarean inte är större än halsarean; planner avvisar det läget.
+pub fn horn_length_m(fc_hz: f64, throat_area_m2: f64) -> f64 {
+    if !fc_hz.is_finite() || !throat_area_m2.is_finite() || fc_hz <= 0.0 || throat_area_m2 <= 0.0 {
+        return f64::NAN;
+    }
+    let mouth_area = horn_mouth_area_m2(fc_hz);
+    let flare = horn_flare_constant_per_m(fc_hz);
+    (mouth_area / throat_area_m2).ln() / flare
+}
+
+/// Inversen av `horn_flare_constant_per_m`, Fc i Hz. Används av golden-vektorerna
+/// även när plannern bara behöver framåtriktade hornformler.
+#[allow(dead_code)]
+pub fn horn_cutoff_hz(flare_constant_per_m: f64) -> f64 {
+    if !flare_constant_per_m.is_finite() || flare_constant_per_m <= 0.0 {
+        return f64::NAN;
+    }
+    C_AIR * flare_constant_per_m / (4.0 * PI)
+}
+
 /// Reella positiva rötter till a·z³ + b·z² + c·z + d = 0, via monotoniskt intervall och bisektion.
 fn positive_cubic_roots(a: f64, b: f64, c: f64, d: f64) -> Vec<f64> {
     let scale = a.abs().max(b.abs()).max(c.abs()).max(d.abs());
@@ -208,6 +245,16 @@ mod contract_tests {
     }
 
     #[test]
+    fn horn_invalid_inputs_and_non_expanding_geometry_are_explicit() {
+        assert!(horn_flare_constant_per_m(0.0).is_nan());
+        assert!(horn_mouth_area_m2(f64::NAN).is_nan());
+        assert!(horn_length_m(100.0, 0.0).is_nan());
+        assert!(horn_cutoff_hz(-1.0).is_nan());
+        assert!(horn_length_m(500.0, 0.22) < 0.0);
+        assert_eq!(horn_length_m(100.0, horn_mouth_area_m2(100.0)), 0.0);
+    }
+
+    #[test]
     fn golden_vectors_match_shared_contract() {
         let document: Value = serde_json::from_str(VECTORS).expect("valid vectors JSON");
         let vectors = document["vectors"]
@@ -252,6 +299,17 @@ mod contract_tests {
                 }
                 "vented_f3_ratio" => {
                     vented_f3_ratio(number(args, "qts"), number(args, "alpha"), number(args, "h"))
+                }
+                "horn_flare_constant_per_m" => {
+                    horn_flare_constant_per_m(number(args, "fc_hz"))
+                }
+                "horn_mouth_area_m2" => horn_mouth_area_m2(number(args, "fc_hz")),
+                "horn_length_m" => horn_length_m(
+                    number(args, "fc_hz"),
+                    number(args, "throat_area_m2"),
+                ),
+                "horn_cutoff_hz" => {
+                    horn_cutoff_hz(number(args, "flare_constant_per_m"))
                 }
                 other => panic!("unknown contract function {other}"),
             };

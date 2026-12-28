@@ -11,6 +11,11 @@ from speaker_cabinet.acoustics import (
     vented_f3_ratio,
     vented_mag2,
     vented_peak_db,
+    horn_cutoff_hz,
+    horn_flare_constant_per_m,
+    horn_length_m,
+    horn_mouth_area_m2,
+    horn_design,
 )
 
 
@@ -113,6 +118,57 @@ class AcousticReferenceTests(unittest.TestCase):
     def test_negative_tolerance_is_rejected(self):
         with self.assertRaisesRegex(ValueError, "edge_margin_mm"):
             design(values(edge_margin_mm=-1))
+
+    def test_horn_cutoff_and_flare_are_inverses(self):
+        flare = horn_flare_constant_per_m(100.0)
+        self.assertAlmostEqual(flare, 3.6563734751571713, places=12)
+        self.assertAlmostEqual(horn_cutoff_hz(flare), 100.0, places=9)
+        self.assertAlmostEqual(horn_mouth_area_m2(100.0), 0.9399586840215401, places=12)
+        self.assertAlmostEqual(horn_length_m(100.0, 0.022), 1.0269173795518218, places=9)
+
+    def test_horn_invalid_inputs_return_nan(self):
+        for function, args in [
+            (horn_flare_constant_per_m, (0.0,)),
+            (horn_mouth_area_m2, (float("nan"),)),
+            (horn_length_m, (100.0, 0.0)),
+            (horn_cutoff_hz, (-1.0,)),
+        ]:
+            with self.subTest(function=function.__name__, args=args):
+                self.assertTrue(math.isnan(function(*args)))
+
+    def test_horn_non_expanding_geometry_has_non_positive_length(self):
+        self.assertLess(horn_length_m(500.0, 0.22), 0.0)
+        self.assertEqual(horn_length_m(100.0, horn_mouth_area_m2(100.0)), 0.0)
+
+    def test_horn_design_defaults_target_fc_to_fs(self):
+        result = horn_design({})
+        self.assertEqual(result.fc_hz, 45.0)
+        self.assertEqual(result.fs_hz, 45.0)
+        self.assertEqual(result.throat_area_m2, 0.022)
+        self.assertTrue(any("mynningarean" in warning for warning in result.warnings))
+        self.assertTrue(any("hornlängden" in warning for warning in result.warnings))
+        self.assertIn("Ingen CAD", result.summary())
+        self.assertIn("SPL-/F3-respons", result.summary())
+
+    def test_horn_design_accepts_explicit_fc(self):
+        result = horn_design({"fs_hz": 45, "sd_cm2": 220, "target_fc_hz": 100})
+        self.assertEqual(result.fc_hz, 100.0)
+        self.assertAlmostEqual(result.flare_constant_per_m, 3.6563734751571713)
+        self.assertAlmostEqual(result.mouth_area_m2, 0.9399586840215401)
+        self.assertAlmostEqual(result.length_m, 1.0269173795518218)
+        self.assertEqual(len(result.warnings), 1)
+        self.assertIn("hornlängden", result.warnings[0])
+
+    def test_horn_design_rejects_invalid_and_non_expanding_inputs(self):
+        for values, message in [
+            ({"fs_hz": 0}, "fs_hz"),
+            ({"sd_cm2": 0}, "sd_cm2"),
+            ({"target_fc_hz": -1}, "target_fc_hz"),
+            ({"fs_hz": 100, "sd_cm2": 10000, "target_fc_hz": 100}, "expanderande"),
+        ]:
+            with self.subTest(values=values):
+                with self.assertRaisesRegex(ValueError, message):
+                    horn_design(values)
 
 
 if __name__ == "__main__":

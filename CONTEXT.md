@@ -20,6 +20,14 @@ _Avoid_: Beräknad F3
 Adapterpolicy som väljer portdiameter när användaren anger 0; InventCraft och SolidCraft kan ha olika policyer.
 _Avoid_: Manuell port
 
+**Mål-Fc**:
+Primärt mål för horn-V2 i Hz; värdet 0 väljer elementets Fs. Halsarean är elementets Sd och mynningarean använder full-space-baseline.
+_Avoid_: Full SPL-/F3-respons
+
+**Hornplanner**:
+Separat planner-only läge för ett bakladdat exponentialhorn i InventCraft och SolidCraft. Ger geometriska mått och storleksvarningar utan CAD eller kabinettplatsbedömning.
+_Avoid_: Platsbedömning eller fysisk validering
+
 **Akustikestimat**:
 Resultat från den förlustfria Thiele/Small- och Helmholtz-modellen, inte en fysiskt validerad simulering.
 _Avoid_: Validerad simulering

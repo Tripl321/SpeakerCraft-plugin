@@ -1,0 +1,23 @@
+{
+  "entry": "horn",
+  "params": {"fs_hz": 45, "sd_cm2": 220, "target_fc_hz": 100},
+  "expect": {
+    "tolerance": 0.001,
+    "reply": {
+      "result": {
+        "type": "horn",
+        "fc_hz": 100.0,
+        "fs_hz": 45.0,
+        "throat_area_m2": 0.022,
+        "flare_constant_per_m": 3.656373,
+        "mouth_area_m2": 0.939959,
+        "length_m": 1.026917,
+        "length_mm": 1026.92,
+        "warnings": [
+          "Storleksvarning: hornlängden 1027 mm är mycket lång."
+        ]
+      }
+    },
+    "model": {"body_count": 0, "total": {"volume_mm3": 0}}
+  }
+}

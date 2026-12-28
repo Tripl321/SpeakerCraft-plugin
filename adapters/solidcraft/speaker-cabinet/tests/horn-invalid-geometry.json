@@ -1,0 +1,8 @@
+{
+  "entry": "horn",
+  "params": {"fs_hz": 100, "sd_cm2": 1000, "target_fc_hz": 500},
+  "expect": {
+    "error": "invalid_input",
+    "message": "expanderande horn"
+  }
+}

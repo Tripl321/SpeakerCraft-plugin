@@ -11,7 +11,7 @@ contract and golden vectors.
 """
 from __future__ import annotations
 
-from math import log10, pi, sqrt
+from math import isfinite, log, log10, pi, sqrt
 
 C_AIR = 343.684  # m/s, 20 °C / 30 % RH / 101 325 Pa
 END_CORRECTION = 0.732  # times diameter, per open port end
@@ -53,6 +53,41 @@ def max_port_diameter_for_depth(depth_m: float, vb_m3: float, fb_hz: float) -> f
     omega = 2.0 * pi * fb_hz
     k = C_AIR**2 * pi / (4.0 * omega**2 * vb_m3)
     return (END_CORRECTION + sqrt(END_CORRECTION**2 + 4.0 * k * depth_m)) / (2.0 * k)
+
+
+def horn_flare_constant_per_m(fc_hz: float) -> float:
+    """Exponential-horn flare constant for a target cutoff frequency."""
+    if not isfinite(fc_hz) or fc_hz <= 0:
+        return float("nan")
+    return 4.0 * pi * fc_hz / C_AIR
+
+
+def horn_mouth_area_m2(fc_hz: float) -> float:
+    """Full-space minimum mouth area for the target cutoff frequency."""
+    if not isfinite(fc_hz) or fc_hz <= 0:
+        return float("nan")
+    return (C_AIR / (2.0 * fc_hz)) ** 2 / pi
+
+
+def horn_length_m(fc_hz: float, throat_area_m2: float) -> float:
+    """Length of a consistent exponential horn; non-positive means no flare."""
+    if (
+        not isfinite(fc_hz)
+        or not isfinite(throat_area_m2)
+        or fc_hz <= 0
+        or throat_area_m2 <= 0
+    ):
+        return float("nan")
+    mouth_area = horn_mouth_area_m2(fc_hz)
+    flare = horn_flare_constant_per_m(fc_hz)
+    return log(mouth_area / throat_area_m2) / flare
+
+
+def horn_cutoff_hz(flare_constant_per_m: float) -> float:
+    """Inverse of :func:`horn_flare_constant_per_m`."""
+    if not isfinite(flare_constant_per_m) or flare_constant_per_m <= 0:
+        return float("nan")
+    return C_AIR * flare_constant_per_m / (4.0 * pi)
 
 
 def _den_coeffs(qts: float, alpha: float, h: float) -> tuple[float, float, float, float]:

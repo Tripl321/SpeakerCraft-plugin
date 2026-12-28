@@ -1,11 +1,21 @@
 # SolidCraft-adapter
 
-SolidCrafts befintliga WASM-adapter med sluten låda och basreflex, inklusive
-dialog, geometri och host-tester. Akustikresultaten är estimat.
+SolidCrafts WASM-adapter med sluten låda och basreflex, inklusive dialog,
+geometri och host-tester, samt ett separat hornplanerare. Akustikresultaten är
+estimat.
 
 Den delade native akustikkärnan ligger i
 `speaker-cabinet-src/src/acoustic_core.rs`. `sim.rs` innehåller Rust-only
 modeller och re-exporterar kärnan; `lib.rs` innehåller SolidCraft-adaptern.
+
+## Horn, version 2
+
+Entryn `horn` har `effect: "read"` och `dialog_hook: true`. Den beräknar ett
+bakladdat exponentialhorn med mål-Fc (0 = Fs), Sd som halsarea och
+full-space-baseline för mynningarean. Den anropar inga hostkommandon och ändrar
+ingen modell. Storleksvarningar betyder inte att hornet får plats i ett
+kabinett; CAD, kabinettplatsbedömning, SPL-/F3-respons och fysisk validering
+ingår inte. Entryn `cabinet` och dess CAD-kommandon är oförändrade.
 
 ## Tester
 
