@@ -1,0 +1,170 @@
+{
+  "schema_version": 1,
+  "contract": "CONTRACT.md",
+  "description": "Golden-vektorer för den gemensamma akustikkärnan, version 1. Toleranserna är absoluta.",
+  "vectors": [
+    {
+      "id": "openisd_port_length_one",
+      "function": "port_length_m",
+      "args": {
+        "vb_m3": 0.02,
+        "fb_hz": 30.0,
+        "diameter_m": 0.05,
+        "count": 1
+      },
+      "expected": 0.2897748,
+      "abs_tol": 0.00001
+    },
+    {
+      "id": "openisd_port_length_two",
+      "function": "port_length_m",
+      "args": {
+        "vb_m3": 0.02,
+        "fb_hz": 30.0,
+        "diameter_m": 0.05,
+        "count": 2
+      },
+      "expected": 0.6161495,
+      "abs_tol": 0.00001
+    },
+    {
+      "id": "port_area_50mm",
+      "function": "port_area_m2",
+      "args": {
+        "diameter_m": 0.05
+      },
+      "expected": 0.001963495408493621,
+      "abs_tol": 0.000000000000001
+    },
+    {
+      "id": "port_area_ratio_two_pipes",
+      "function": "port_area_ratio",
+      "args": {
+        "diameter_m": 0.05,
+        "count": 2,
+        "sd_eff_m2": 0.02
+      },
+      "expected": 0.19634954084936207,
+      "abs_tol": 0.000000000001
+    },
+    {
+      "id": "b4_peak",
+      "function": "vented_peak_db",
+      "args": {
+        "qts": 0.3826834323650898,
+        "alpha": 1.4142135623730951,
+        "h": 1.0
+      },
+      "expected": 0.0,
+      "abs_tol": 0.000001
+    },
+    {
+      "id": "b4_f3_at_fs",
+      "function": "vented_f3_ratio",
+      "args": {
+        "qts": 0.3826834323650898,
+        "alpha": 1.4142135623730951,
+        "h": 1.0
+      },
+      "expected": 1.0,
+      "abs_tol": 0.000001
+    },
+    {
+      "id": "b4_mag2_at_fs",
+      "function": "vented_mag2",
+      "args": {
+        "qts": 0.3826834323650898,
+        "alpha": 1.4142135623730951,
+        "h": 1.0,
+        "y": 1.0
+      },
+      "expected": 0.5,
+      "abs_tol": 0.000000001
+    },
+    {
+      "id": "f3_example_qts_045",
+      "function": "vented_f3_ratio",
+      "args": {
+        "qts": 0.45,
+        "alpha": 0.7,
+        "h": 0.8410537
+      },
+      "expected": 0.73217,
+      "abs_tol": 0.0001
+    },
+    {
+      "id": "f3_example_qts_060",
+      "function": "vented_f3_ratio",
+      "args": {
+        "qts": 0.6,
+        "alpha": 0.7,
+        "h": 0.4863863
+      },
+      "expected": 1.02143,
+      "abs_tol": 0.0001
+    },
+    {
+      "id": "f3_example_qts_040",
+      "function": "vented_f3_ratio",
+      "args": {
+        "qts": 0.4,
+        "alpha": 1.0,
+        "h": 0.9622902
+      },
+      "expected": 0.86823,
+      "abs_tol": 0.0001
+    },
+    {
+      "id": "f3_example_qts_030",
+      "function": "vented_f3_ratio",
+      "args": {
+        "qts": 0.3,
+        "alpha": 2.0,
+        "h": 1.2746133
+      },
+      "expected": 1.21505,
+      "abs_tol": 0.0001
+    },
+    {
+      "id": "max_port_diameter_for_depth",
+      "function": "max_port_diameter_for_depth",
+      "args": {
+        "depth_m": 0.254,
+        "vb_m3": 0.0202,
+        "fb_hz": 34.4125
+      },
+      "expected": 0.0547113134076305,
+      "abs_tol": 0.000000000001
+    },
+    {
+      "id": "depth_inversion_port_length",
+      "function": "port_length_m",
+      "args": {
+        "vb_m3": 0.0202,
+        "fb_hz": 34.4125,
+        "diameter_m": 0.0547113134076305,
+        "count": 1
+      },
+      "expected": 0.254,
+      "abs_tol": 0.000000001
+    },
+    {
+      "id": "driver_displacement_145mm",
+      "function": "driver_displacement_mm3",
+      "args": {
+        "cutout_mm": 145.0
+      },
+      "expected": 478876.89517750917,
+      "abs_tol": 0.000001
+    },
+    {
+      "id": "driver_displacement_290mm",
+      "function": "driver_displacement_mm3",
+      "args": {
+        "cutout_mm": 290.0
+      },
+      "expected": 3831015.1614200734,
+      "abs_tol": 0.000001
+    }
+  ]
+}

@@ -1,0 +1,28 @@
+{
+  "entry": "cabinet",
+  "params": {},
+  "expect": {
+    "tolerance": 0.001,
+    "reply": {
+      "result": {
+        "type": "vented",
+        "volume": {"gross_l": 20.681, "net_l": 19.686},
+        "sealed": {"qtc": 0.7613, "fc_hz": 81.57, "f3_hz": 76.17, "peak_db": 0.083},
+        "vented": {
+          "fb_hz": 33.5,
+          "f3_hz": 64.69,
+          "peak_db": 0.5,
+          "port": {
+            "count": 1,
+            "diameter_mm": 52.0,
+            "length_mm": 249.5,
+            "area_ratio": 0.0965,
+            "depth_avail_mm": 254.0
+          }
+        },
+        "holes": {"drivers": [[120.0, 243.5]], "ports": [[120.0, 110.0]]}
+      }
+    },
+    "model": {"body_count": 1, "total": {"volume_mm3": 9037224.56}}
+  }
+}

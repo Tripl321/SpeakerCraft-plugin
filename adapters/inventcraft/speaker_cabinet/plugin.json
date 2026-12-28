@@ -1,0 +1,16 @@
+{
+  "id": "speaker-cabinet",
+  "name": "Högtalarlåda",
+  "version": "0.1.0",
+  "api": 1,
+  "entry": "plugin.py",
+  "description": "Parametrisk rektangulär högtalarlåda med rund reflexkanal och akustikestimat.",
+  "credits": [
+    {
+      "name": "OpenISD",
+      "what": "Helmholtz-portformler och luftens referensvärden",
+      "url": "https://github.com/Johnlon/openisd",
+      "licence": "MIT"
+    }
+  ]
+}

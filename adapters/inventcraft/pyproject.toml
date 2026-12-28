@@ -1,0 +1,9 @@
+[project]
+name = "inventcraft-speaker-cabinet"
+version = "0.1.0"
+description = "InventCraft pilot for parametric bass-reflex speaker cabinets"
+requires-python = ">=3.10"
+dependencies = []
+
+[tool.unittest]
+# Tests use only the Python standard library.

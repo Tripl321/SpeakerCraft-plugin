@@ -1,0 +1,180 @@
+{
+  "id": "speaker-cabinet",
+  "name": "Högtalarlåda",
+  "version": "0.1.0",
+  "description": "Designar en högtalarlåda utifrån elementdata och önskad lådstorlek: sluten låda eller basreflex med beräknad avstämning, portlängd och hål i baffeln.",
+  "min_host_version": "0.73.0",
+  "capabilities": ["commands@0.2", "dialog@0.1"],
+  "runtime": {
+    "module": "speaker-cabinet.wasm",
+    "commands": ["solid.box", "solid.shell", "solid.cylinder", "view.fit"],
+    "entries": [
+      {
+        "name": "cabinet",
+        "effect": "edit",
+        "dialog_hook": true,
+        "input_schema": {
+          "type": "object",
+          "x-solidcraft-field-order": "declared",
+          "x-solidcraft-sections": "collapsible",
+          "x-solidcraft-submit-label": "Bygg låda",
+          "properties": {
+            "box_type": {
+              "type": "string",
+              "title": "Lådtyp",
+              "default": "vented",
+              "x-solidcraft-section": "Låda",
+              "oneOf": [
+                {"const": "sealed", "title": "Sluten låda"},
+                {"const": "vented", "title": "Basreflex"}
+              ],
+              "description": "Sluten låda eller basreflex. För basreflex väljs avstämningen för lägsta F3 utan att puckeln överstiger 0,5 dB."
+            },
+            "width": {
+              "type": "number",
+              "title": "Bredd",
+              "description": "Yttermått.",
+              "default": 240,
+              "minimum": 60,
+              "maximum": 2000,
+              "unit": "mm"
+            },
+            "height": {
+              "type": "number",
+              "title": "Höjd",
+              "description": "Yttermått.",
+              "default": 420,
+              "minimum": 100,
+              "maximum": 3000,
+              "unit": "mm"
+            },
+            "depth": {
+              "type": "number",
+              "title": "Djup",
+              "description": "Yttermått. Porten måste rymmas innanför bakstycket.",
+              "default": 300,
+              "minimum": 60,
+              "maximum": 2000,
+              "unit": "mm"
+            },
+            "material": {
+              "type": "string",
+              "title": "Material",
+              "default": "mdf",
+              "oneOf": [
+                {"const": "mdf", "title": "MDF (18 mm)"},
+                {"const": "plywood", "title": "Plywood (15 mm)"},
+                {"const": "custom", "title": "Eget material"}
+              ]
+            },
+            "thickness": {
+              "type": "number",
+              "title": "Godstjocklek",
+              "description": "Används för eget material; MDF räknas som 18 mm och plywood som 15 mm.",
+              "default": 18,
+              "minimum": 6,
+              "maximum": 60,
+              "unit": "mm",
+              "x-solidcraft-visible-when": {"field": "material", "eq": "custom"},
+              "x-solidcraft-defaults": [
+                {"when": {"field": "material", "in": ["mdf", "custom"]}, "value": 18},
+                {"when": {"field": "material", "eq": "plywood"}, "value": 15}
+              ]
+            },
+            "driver_count": {
+              "type": "integer",
+              "title": "Antal element",
+              "description": "Identiska element kopplade parallellt. Fs och Qts är oförändrade; Sd och Vas räknas per element.",
+              "default": 1,
+              "minimum": 1,
+              "maximum": 8,
+              "x-solidcraft-section": "Element"
+            },
+            "fs": {
+              "type": "number",
+              "title": "Resonansfrekvens (Fs)",
+              "default": 45,
+              "minimum": 5,
+              "maximum": 500,
+              "unit": "Hz"
+            },
+            "qts": {
+              "type": "number",
+              "title": "Total Q (Qts)",
+              "default": 0.42,
+              "minimum": 0.1,
+              "maximum": 1.5
+            },
+            "vas": {
+              "type": "number",
+              "title": "Ekvivalent volym (Vas)",
+              "default": 45,
+              "minimum": 0.5,
+              "maximum": 1000,
+              "unit": "L"
+            },
+            "sd": {
+              "type": "number",
+              "title": "Membranarea (Sd)",
+              "default": 220,
+              "minimum": 5,
+              "maximum": 2200,
+              "unit": "cm²"
+            },
+            "cutout": {
+              "type": "number",
+              "title": "Håldiameter",
+              "description": "Hålet i baffeln för elementet: mät korgen under flänsen.",
+              "default": 185,
+              "minimum": 20,
+              "maximum": 1000,
+              "unit": "mm"
+            },
+            "port_mode": {
+              "type": "string",
+              "title": "Portdimension",
+              "description": "Automatisk väljer ett runt rör anpassat efter elementen, baffeln och djupet. Manuell låter dig ange antal och diameter.",
+              "default": "auto",
+              "x-solidcraft-section": "Basport",
+              "x-solidcraft-visible-when": {"field": "box_type", "eq": "vented"},
+              "oneOf": [
+                {"const": "auto", "title": "Automatisk"},
+                {"const": "manual", "title": "Manuell"}
+              ]
+            },
+            "port_count": {
+              "type": "integer",
+              "title": "Antal portar",
+              "default": 1,
+              "minimum": 1,
+              "maximum": 4,
+              "x-solidcraft-visible-when": {
+                "all": [
+                  {"field": "box_type", "eq": "vented"},
+                  {"field": "port_mode", "eq": "manual"}
+                ]
+              }
+            },
+            "port_diameter": {
+              "type": "number",
+              "title": "Portdiameter",
+              "description": "Innerdiameter på varje portrör.",
+              "default": 53,
+              "minimum": 25,
+              "maximum": 1000,
+              "unit": "mm",
+              "x-solidcraft-visible-when": {
+                "all": [
+                  {"field": "box_type", "eq": "vented"},
+                  {"field": "port_mode", "eq": "manual"}
+                ]
+              }
+            }
+          }
+        },
+        "slots": [{"kind": "ribbon", "name": "Model", "label": "Bygg högtalarlåda"}]
+      }
+    ],
+    "limits": {"fuel": 1000000000, "memory_mib": 64, "deadline_ms": 5000}
+  }
+}

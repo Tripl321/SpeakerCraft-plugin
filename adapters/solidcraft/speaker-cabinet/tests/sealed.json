@@ -1,0 +1,16 @@
+{
+  "entry": "cabinet",
+  "params": {"box_type": "sealed"},
+  "expect": {
+    "tolerance": 0.001,
+    "reply": {
+      "result": {
+        "type": "sealed",
+        "vented": null,
+        "sealed": {"qtc": 0.7613, "fc_hz": 81.57, "f3_hz": 76.17, "peak_db": 0.083},
+        "holes": {"drivers": [[120.0, 210.0]], "ports": []}
+      }
+    },
+    "model": {"body_count": 1, "total": {"volume_mm3": 9075451.46}}
+  }
+}

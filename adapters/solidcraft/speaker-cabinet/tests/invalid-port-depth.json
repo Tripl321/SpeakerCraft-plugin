@@ -1,0 +1,8 @@
+{
+  "entry": "cabinet",
+  "params": {"port_mode": "manual", "port_diameter": 80},
+  "expect": {
+    "error": "invalid_input",
+    "message": "får bara plats"
+  }
+}

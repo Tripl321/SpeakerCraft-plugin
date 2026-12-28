@@ -1,0 +1,27 @@
+{
+  "entry": "cabinet",
+  "params": {
+    "box_type": "sealed",
+    "width": 300,
+    "height": 700,
+    "depth": 320,
+    "material": "plywood",
+    "driver_count": 2,
+    "sd": 200,
+    "vas": 40
+  },
+  "expect": {
+    "tolerance": 0.001,
+    "reply": {
+      "result": {
+        "box": {"thickness_mm": 15.0, "material": "plywood"},
+        "type": "sealed",
+        "driver": {"count": 2, "sd_eff_cm2": 400.0, "vas_eff_l": 80.0},
+        "volume": {"gross_l": 52.461, "net_l": 50.472},
+        "sealed": {"qtc": 0.6753, "fc_hz": 72.35, "f3_hz": 75.92, "peak_db": 0.0},
+        "holes": {"drivers": [[150.0, 250.0], [150.0, 450.0]], "ports": []}
+      }
+    },
+    "model": {"body_count": 1, "total": {"volume_mm3": 13932592.44}}
+  }
+}
